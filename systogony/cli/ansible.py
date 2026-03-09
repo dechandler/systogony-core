@@ -8,6 +8,7 @@ import re
 import sys
 
 from .cli import CliInterface
+from ..api import AnsibleApi
 
 
 class AnsibleCli(CliInterface):
@@ -40,16 +41,5 @@ class AnsibleCli(CliInterface):
 
     def run_playbook(self, args):
 
-        cmd = [
-            "ansible-playbook", "-i", os.path.abspath(sys.argv[0])
-        ]
-
-        if self.config['ask_become_pass']:
-            cmd.append('-K')
-
-        if self.config['ask_vault_pass']:
-            cmd.append('--ask-vault-pass')
-
-        cmd.extend(args)
-
-        self.run_command(cmd, self.config['ansible_dir'])
+        api = AnsibleApi(self.config)
+        api.run_playbook(os.path.abspath(sys.argv[0]), args)

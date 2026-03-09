@@ -15,6 +15,22 @@ from ..environment import Environment
 
 class AnsibleApi(ApiInterface):
 
+    def run_playbook(self, systogony_cli_path, ansible_extra_args):
+
+        cmd = ["ansible-playbook", "-i", systogony_cli_path]
+
+        if self.config['ask_become_pass']:
+            cmd.append('-K')
+
+        if self.config['ask_vault_pass']:
+            cmd.append('--ask-vault-pass')
+
+        cmd.extend(ansible_extra_args)
+
+        self.run_command(cmd, self.config['ansible_dir'])
+
+
+
     @property
     def inventory(self):
         """
