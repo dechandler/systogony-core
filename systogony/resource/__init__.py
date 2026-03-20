@@ -9,4 +9,6 @@ from .service import Service
 
 from .service_instance import ServiceInstance
 
+from .listener import Listener
+
 from .acl import Acl

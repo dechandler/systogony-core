@@ -52,7 +52,7 @@ class PrintCli(CliInterface):
 
         all_partials = [
             'networks', 'hosts', 'interfaces', 'services',
-            'service_instances', 'acls'
+            'service_instances', 'listeners', 'acls'
         ]
 
         if not args or args == ["all"]:
