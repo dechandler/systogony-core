@@ -54,6 +54,7 @@ class Interface(Resource):
         self.networks = {self.network.fqn: self.network}  # static
         # self.services  # property via service_instances if self in host interfaces
         # self.service_instances   # property via host if self in host ifaces
+        self.listeners = {}
 
         # Lineage for walking up and down the heirarchy
         self.parents = [network, host]
@@ -83,6 +84,7 @@ class Interface(Resource):
             'short_fqn': self.short_fqn_str,
             'network': self.network.short_fqn_str,
             'host': self.host.short_fqn_str,
+            'listeners': self.short_fqns_strs(self.listeners),
             # 'ingress': self.short_fqns_strs(self.acls['ingress']),
             # 'egress': self.short_fqns_strs(self.acls['egress']),
             'vars': self.vars

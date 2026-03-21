@@ -127,6 +127,14 @@ class Host(Resource):
             for inst in self.service_instances.values()
         }
 
+    @property
+    def listeners(self):
+
+        listeners = {}
+        for inst in self.service_instances.values():
+            listeners.update(inst.listeners)
+
+        return listeners
 
     @cached_property
     def mounts(self):

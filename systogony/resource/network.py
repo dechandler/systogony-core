@@ -138,7 +138,6 @@ class Network(Resource):
 
         return hosts
 
-
     def gen_isolation_subnets(self):
 
         network = ipaddress.ip_network(self.cidr)
@@ -183,6 +182,15 @@ class Network(Resource):
             for inst in iface.host.service_instances.values()
             for iface in self.interfaces.values()
         }
+
+    @property
+    def listeners(self):
+
+        listeners = {}
+        for iface in self.interfaces.values():
+            listeners.update(iface.listeners)
+
+        return listeners
 
     # @property
     # def interfaces(self):

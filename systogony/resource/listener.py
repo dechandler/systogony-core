@@ -1,17 +1,16 @@
+
+import json
+
 from .resource import Resource
 from .service_instance import ServiceInstance
 
 from ..exceptions import BlueprintLoaderError, MissingServiceError, NotReadySignal
-
-log = logging.getLogger("systogony")
 
 
 class Listener(Resource):
 
     def __init__(self, env, interface, service_instance):
 
-        log.info(f"New Listener: {svc_spec['name']}")
-        log.debug(f"    Spec: {json.dumps(svc_spec)}")
 
         self.resource_type = "listener"
         self.shorthand_type_matches = ["listener", "ports"]
@@ -47,19 +46,19 @@ class Listener(Resource):
         #self.spec_var_ignores.extend(['ports'])
         # self.extra_vars = {}  # default
 
-        log.debug(f"Service data: {json.dumps(self.serialized, indent=4)}")
+        self.log.debug(f"Listener data: {json.dumps(self.introspect, indent=4)}")
 
     @property
     def introspect(self):
         return {
             'name': self.name,
             'short_fqn': self.short_fqn_str,
-            'parents': [r.short_fqn_str for r in self.parents.values()],
-            'hosts': [r.short_fqn_str for r in r.hosts.values()],
-            'interfaces': [r.short_fqn_str for r in self.interfaces.values()],
+            'parents': [p.short_fqn_str for p in self.parents],
+            'hosts': self.short_fqns_strs(self.hosts),
+            'interfaces': self.short_fqns_strs(self.interfaces),
             'acls': {
-                'ingress': [r.short_fqn_str for r in self.acls['ingress'].values()],
-                'egress': [r.short_fqn_str for r in self.acls['egress'].values()],
+                'ingress': self.short_fqns_strs(self.acls['ingress']),
+                'egress': self.short_fqns_strs(self.acls['egress']),
             },
             'vars': self.vars
         }

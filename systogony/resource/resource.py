@@ -1,4 +1,5 @@
 
+import json
 import logging
 
 from functools import cached_property
@@ -17,6 +18,9 @@ class Resource:
         self.spec = spec
 
         self.name = spec['name']
+
+        self.log.info(f"New {self.__class__}: {self.name}")
+        self.log.debug(f"    Spec: {json.dumps(spec)}")
 
 
         #self.env.names[self.name].append(self)

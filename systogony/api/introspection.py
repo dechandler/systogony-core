@@ -73,6 +73,13 @@ class IntrospectionApi(ApiInterface):
             service_instances.append(inst.introspect)
         return service_instances
 
+    @property
+    def listeners(self):
+        listeners = []
+        for listener in self.env.listeners.values():
+            listeners.append(listener.introspect)
+        return listeners
+
 
     @property
     def acls(self):

@@ -9,7 +9,7 @@ import yaml
 
 from collections import defaultdict
 
-from ..resource import Host, Network, Service
+from ..resource import Host, Network, Service, Listener
 
 
 from ..exceptions import (
@@ -120,6 +120,20 @@ class Blueprint:
                 except NotReadySignal:
                     continue
                 populated_services.append(svc.name)
+
+    def populate_env_listeners(self):
+        """
+        Creates Listener objects to connect a service instances to interfaces
+
+        """
+        for inst in self.env.service_instances.values():
+            for iface in inst.interfaces.values():
+                listener = Listener(self.env, iface, inst)
+                # Register to prior resources
+                inst.listeners[listener.fqn] = listener
+                iface.listeners[listener.fqn] = listener
+
+
 
     def populate_env_acls(self):
 

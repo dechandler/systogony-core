@@ -110,12 +110,18 @@ class Service(Resource):
     @property
     def interfaces(self):
 
-
         ifaces = {}
         for inst in self.service_instances.values():
             ifaces.update(inst.interfaces)
         return ifaces
 
+    @property
+    def listeners(self):
+
+        listeners = {}
+        for inst in self.service_instances.values():
+            listeners.update(inst.listeners)
+        return listeners
 
     def _get_extra_serial_data(self):
 

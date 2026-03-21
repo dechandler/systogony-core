@@ -62,7 +62,7 @@ class ServiceInstance(Resource):
         #self.networks = 
         self.services = {self.service.fqn: self.service}  # static
         self.service_instances = {self.fqn: self}  # static (self)
-
+        self.listeners = {}  # listeners register themselves
 
         # Register this resource
         service.service_instances[host.fqn] = self

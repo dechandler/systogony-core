@@ -45,8 +45,8 @@ class Environment:
         self.blueprint.populate_env_interfaces()
         self.blueprint.populate_env_services()
         self.blueprint.populate_env_service_instances()
-        # self.blueprint.populate_env_listeners()
-        self.blueprint.populate_env_acls()
+        self.blueprint.populate_env_listeners()
+        #self.blueprint.populate_env_acls()
 
         self.vars = self.blueprint['vars']
 
