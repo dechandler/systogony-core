@@ -34,3 +34,6 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["systogony"]
+
+[tool.setuptools.package-data]
+"systogony.data.services.d" = ["*.yaml"]

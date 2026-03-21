@@ -104,8 +104,8 @@ class SystogonyConfig(DeclibConfig):
         # Define services.d path
         # TODO: Move this to config file
         defaults_dir = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            "services.d"
+            os.path.dirname(os.path.abspath(__file__)),
+            "data/services.d"
         )
         self.log.info(f"Svc defaults directory: {defaults_dir}")
 
