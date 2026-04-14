@@ -11,13 +11,14 @@ log = logging.getLogger("systogony")
 
 class Resource:
 
-    def __init__(self, env, spec):
+    def __init__(self, env, spec=None):
 
         self.env = env
         self.log = env.config.log
-        self.spec = spec
+        self.spec = spec or {}
 
-        self.name = spec['name']
+        if 'name' in self.spec:
+            self.name = spec['name']
 
         self.log.info(f"New {self.__class__}: {self.name}")
         self.log.debug(f"    Spec: {json.dumps(spec)}")
@@ -206,10 +207,18 @@ class Resource:
         })
         self.env.gen_acl(self, acl_spec, sources, destinations)
 
+
     def short_fqns_strs(self, targets):
 
         return [ t.short_fqn_str for t in targets.values() ]
 
+
+    def get_associated_resources(self, intermediate, target):
+
+        resources = {}
+        for r in self.__getattribute__(intermediate).values():
+            resources.update(r.__getattribute__(target))
+        return resources
 
 
     def is_shorthand_match(self, shorthand):
