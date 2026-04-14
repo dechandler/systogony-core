@@ -26,7 +26,7 @@ class Resource:
 
         #self.env.names[self.name].append(self)
 
-        self.fqn = tuple([(self.resource_type, spec['name'])])
+        self.fqn = tuple([(self.resource_type, self.name)])
         #self.fqn = tuple([*parent.fqn, fqn] if parent else [fqn])
 
         self.fqn_str = '.'.join([ '.'.join(pair) for pair in self.fqn ])
@@ -59,6 +59,12 @@ class Resource:
 
 
         self.parents = []
+
+
+    def register(self):
+
+        # Register resource to the top-level environment
+        self.env.register(self)
 
 
     @property

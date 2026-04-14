@@ -129,10 +129,9 @@ class Blueprint:
         for inst in self.env.service_instances.values():
             for iface in inst.interfaces.values():
                 listener = Listener(self.env, iface, inst)
-                # Register to prior resources
-                inst.listeners[listener.fqn] = listener
-                iface.listeners[listener.fqn] = listener
-
+                listener.prep_associations()
+                listener.register()
+                self.log.debug(f"Listener data: {json.dumps(listener.introspect, indent=4)}")
 
 
     def populate_env_acls(self):
