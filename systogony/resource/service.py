@@ -1,59 +1,82 @@
+"""
 
-import json
-import logging
 
-from collections import defaultdict, OrderedDict
-from functools import cached_property
-
+"""
 from .resource import Resource
+from .service_instance import ServiceInstance
 
-from ..exceptions import BlueprintLoaderError, MissingServiceError, NotReadySignal
-
-log = logging.getLogger("systogony")
+from ..exceptions import BlueprintLoaderError, MissingServiceError
 
 
 class Service(Resource):
 
 
-
     def __init__(self, env, svc_spec, svc_defaults):
+        """
+        Setup identity and discoverability with minimal
+        upfront interconnection
 
+        """
+        # Save arguments not fed into super
         self.svc_defaults = svc_defaults  # env.config['svc_defaults']
 
-        log.info(f"New Service: {svc_spec['name']}")
-        log.debug(f"    Spec: {json.dumps(svc_spec)}")
-
+        # Resource identity
         self.resource_type = "service"
         self.shorthand_type_matches = ["service", "svc"]
+        self.name = svc_spec['name']
+        self.fqn = (("service", self.name),)
 
+        # Call Resource.__init__
         super().__init__(env, svc_spec)
-        self.fqn = tuple([(self.resource_type, self.name)])
-        self.register()
-
-        self.hosts_complete = False
-
-
-        # Associated resources by type
-        # self.networks = 
-        self.services = {self.fqn: self}  # static (self)
-        self.service_instances = {}  # registry of ServiceInstance by fqn
 
         # Lineage for walking up and down the heirarchy
-        self.parent = None
-        self.children = self.service_instances
-
+        self.parents = []
 
         # Other attributes
         self.port_overrides = self.spec.get('ports', False)
         #self.ports = self.spec.get('ports', {})
 
         #self.spec_var_ignores.extend(['ports'])
-        # self.extra_vars = {}  # default
 
+        # Initialize completion marker for host resolution
+        self.hosts_complete = False
 
-        self.parents = []
+    def prep_associations(self):
+        """
+        Called after __init__ to establish this object's
+        connection points with the resource graph
 
-        log.debug(f"Service data: {json.dumps(self.serialized, indent=4)}")
+        """
+        # Self
+        self.services = {self.fqn: self}
+
+        # Registries for future population
+        self.service_instances = {}
+        self.acls = {'ingress': {}, 'egress': {}, 'forward': {}, 'owned': {}}
+
+    @property
+    def hosts(self):
+        """Host associations via service_instances"""
+        return self.get_associated_resources('service_instances', 'hosts')
+
+    @property
+    def networks(self):
+        """Top-level network associations via interfaces"""
+        return {
+            iface.network.network.fqn: iface.network.network
+            for iface in self.interfaces.values()
+        }
+
+    @property
+    def interfaces(self):
+        """Interface associations via service_instances"""
+        return self.get_associated_resources('service_instances', 'interfaces')
+
+    @property
+    def listeners(self):
+        """Listener associations via service_instances"""
+        return self.get_associated_resources('service_instances', 'listeners')
+
 
     @property
     def introspect(self):
@@ -91,39 +114,6 @@ class Service(Resource):
             }
 
 
-
-    @property
-    def hosts(self):
-
-        return {
-            inst.host.fqn: inst.host
-            for inst in self.service_instances.values()
-        }
-
-    @property
-    def networks(self):
-
-        return {
-            iface.network.network.fqn: iface.network.network
-            for iface in self.interfaces.values()
-        }
-
-    @property
-    def interfaces(self):
-
-        ifaces = {}
-        for inst in self.service_instances.values():
-            ifaces.update(inst.interfaces)
-        return ifaces
-
-    @property
-    def listeners(self):
-
-        listeners = {}
-        for inst in self.service_instances.values():
-            listeners.update(inst.listeners)
-        return listeners
-
     def _get_extra_serial_data(self):
 
         return {
@@ -138,11 +128,12 @@ class Service(Resource):
             #'allows': self.allows
         }
 
+
     @property
     def var_inheritance(self):
 
         parent = self.spec.get('service')
-        log.debug(f"{self.name} inherits from {parent}")
+        self.log.debug(f"{self.name} inherits from {parent}")
 
         if not parent:
             self.spec['service'] = self.name
@@ -163,80 +154,29 @@ class Service(Resource):
         else:
             raise MissingServiceError("")
 
-        log.debug(f"{self.name} inherits from {parent}: {inherited}")
+        self.log.debug(f"{self.name} inherits from {parent}: {inherited}")
 
         return {
             k: v for k, v
             in inherited.items()
         }
 
+
     @property
     def vars(self):
 
-        log.debug("SERVICE VARS")
+        self.log.debug("SERVICE VARS")
         rvars = {
             k: v for k, v
             in self.var_inheritance.items()
         }
-        log.debug(f"  Inheriting: {rvars}")
+        self.log.debug(f"  Inheriting: {rvars}")
         rvars.update(self.spec)
 
         return {
             k: v for k, v in rvars.items()
             if k not in self.spec_var_ignores
         }
-
-
-
-    def handle_access(self):
-
-
-        for shorthand, overrides in self.spec.get('access', {}).items():
-
-            matches = self.env.get_shorthand_matches(shorthand)
-
-            for match in matches:
-                for host in match.hosts.values():
-                    for inst in self.service_instances.values():
-                        host.allows[inst.host.fqn] = {
-                            'host': inst.host, 'overrides': overrides
-                        }
-
-
-    def populate_hosts(self):
-
-        log.debug(' '.join([
-            f"Attempting to populate hosts for {self.name}:",
-            '.'.join([ '.'.join(pair) for pair in self.fqn ])
-        ]))
-
-        # All shorthands have resolved previously, so skip
-        if self.hosts_complete:
-            return
-
-        # Generate list of hosts but return if any shorthands have no matches
-        for shorthand, overrides in self.spec.get('hosts', {}).items():
-            try:
-                matches = self.env.get_shorthand_matches(shorthand)
-            except BlueprintLoaderError:
-                log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
-                raise BlueprintLoaderError(f'No match for shorthand "{shorthand}" under service hosts {self.name}')
-
-            for match in matches:
-                if not match.hosts:
-                    log.debug(f"Failed to resolve hosts for {self.name}: {shorthand}")
-                    raise NotReadySignal(f"No hosts for {shorthand}")
-
-            host_names = []
-            for match in matches:
-                for host in match.hosts.values():
-                    host_names.append(host.name)
-                    ServiceInstance(self.env, self, host, overrides)
-
-            self.log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
-
-        # Mark all host shorthands resolved
-        self.hosts_complete = True
 
 
     def get_hosts(self):
@@ -246,7 +186,7 @@ class Service(Resource):
             try:
                 matches = self.env.get_shorthand_matches(shorthand)
             except BlueprintLoaderError:
-                log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
+                self.log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
                 raise BlueprintLoaderError(f'No match for shorthand "{shorthand}" under service hosts {self.name}')
 
             if [ None for m in matches if not m.hosts ]:
@@ -262,3 +202,14 @@ class Service(Resource):
             self.log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
 
         return instances if self.hosts_complete else []
+
+
+    def handle_access(self):
+
+        for shorthand, overrides in self.spec.get('access', {}).items():
+            for match in self.env.get_shorthand_matches(shorthand):
+                for host in match.hosts.values():
+                    for inst in self.service_instances.values():
+                        host.allows[inst.host.fqn] = {
+                            'host': inst.host, 'overrides': overrides
+                        }

@@ -81,10 +81,11 @@ class Blueprint:
 
     def populate_env_services(self):
 
-        for net_name, net_spec in self.blueprint['services'].items():
-            self._generate_resource(
-                Service, net_name, net_spec, svc_defaults=self.svc_defaults
-            )
+        for svc_name, svc_spec in self.blueprint['services'].items():
+            svc_spec['name'] = svc_name
+            svc = Service(self.env, svc_spec, self.svc_defaults)
+            svc.prep_associations()
+            svc.register()
 
     def populate_env_service_instances(self):
         """
