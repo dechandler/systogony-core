@@ -4,6 +4,8 @@
 """
 from .resource import Resource
 
+from ..exceptions import BlueprintLoaderError
+
 
 class ServiceInstance(Resource):
     """
@@ -31,30 +33,22 @@ class ServiceInstance(Resource):
         ]
 
         # Call Resource.__init__
-        super().__init__(env, inst_spec)
+        super().__init__(env)
 
         # Lineage for walking up and down the heirarchy
         self.parents = [host, service]  # interfaces added in prep_associations()
 
-        # Inherit/override spec and ports from service
+        # Resolve spec and ports between service and inst specs
+        inst_spec = self.spec
         self.spec = {**self.service.vars}
-        self.spec.update(self.spec or {})
-
-        if 'ports' not in self.spec:
-            self.ports = self.service.ports
-        elif not self.spec['ports']:
-            self.ports = {}
-        elif type(self.spec['ports']) == dict:
-            self.ports = self.spec['ports']
-        elif type(self.port_overrides) == list:
-            self.ports = {
-                name: num for name, num
-                in self.service.ports.items()
-                if name in self.spec['ports']
-            }
+        self.ports = self._resolve_ports(self.spec, inst_spec)
+        self.spec.update(inst_spec)
+        if 'ports' in self.spec:
+            del self.spec['ports']
 
         # Other attributes
-        self.spec_var_ignores.extend(['mounts', 'interfaces', 'ports'])
+        self.spec_var_ignores.extend(['mounts', 'interfaces'])
+
 
     def prep_associations(self):
 
@@ -133,6 +127,89 @@ class ServiceInstance(Resource):
             iface.network.network.fqn: iface
             for iface in self.host.interfaces.values()
         }
+
+
+    def _resolve_ports(self, svc_spec, inst_spec):
+        """
+
+
+        """
+        svc_ports = svc_spec.get('ports', {})
+        inst_ports = inst_spec.get('ports', {})
+
+
+        # Set default override mode based on context
+        if type(inst_ports) == dict:
+            port_override_mode = (
+                "update" if 'port_override_mode' not in inst_spec
+                else inst_spec[port_override_mode]
+            )
+        elif type(inst_ports) == list:               
+            port_override_mode = (
+                "replace" if 'port_override_mode' not in inst_spec
+                else inst_spec[port_override_mode]
+            )
+
+
+        # Error on invalid data type of 'ports' value in inst
+        else:
+            # Invalid data type for 'ports'
+            raise BlueprintLoaderError(
+                  "Invalid data type for 'ports'"
+                f" in {self.short_fqn_str}:"
+                f" {type(inst_ports).__name__}."
+                 " Allowed: (dict, list)'"
+            )
+
+        # Error on invalid port_override_mode
+        if port_override_mode not in ["replace", "update", None]:
+            # Invalid 'port_override_mode'
+            raise BlueprintLoaderError(
+                  "Invalid 'port_override_mode'"
+                f" in {self.short_fqn_str}:"
+                f" {port_override_mode}."
+                 ' (Allowed: "replace", "update")'
+            )
+
+
+        # If inst_ports is a list, resolve it to dict
+        if type(inst_ports) == list:
+
+            # Error on conflicting port_override_mode
+            if port_override_mode != "replace":
+                # Conflicting 'port_override_mode' with list-type 'ports'
+                raise BlueprintLoaderError(
+                      "Invalid 'port_override_mode'"
+                     " with list-type 'ports'"
+                    f" in {self.short_fqn_str}:"
+                    f" {port_override_mode}."
+                     ' (Allowed: "replace")'
+                )
+
+            # Generate ports dict by referencing specified named ports
+            _inst_ports = {}
+            for port_name in inst_ports:
+                # Error on named port doesn't exist in svc_spec
+                if port_name not in svc_ports:
+                    # Unknown port name
+                    raise BlueprintLoaderError(
+                         f"Unknown port name"
+                        f" in {self.short_fqn_str}:"
+                        f" {port_name}"
+                    )
+                _inst_ports['port'] = svc_ports[port]
+            inst_ports = _inst_ports
+
+
+        # Return the instance ports only
+        if port_override_mode == "replace":
+            return inst_ports
+
+        # Return service ports, updated with instance-specified ones
+        elif port_override_mode == "update":
+            ports = {**svc_ports}
+            ports.update(inst_ports)
+            return ports
 
 
     def _get_extra_serial_data(self):
