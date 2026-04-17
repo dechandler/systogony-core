@@ -34,6 +34,7 @@ class Interface(Resource):
         super().__init__(env, iface_spec)
 
         self.fqn = tuple([*network.fqn, *host.fqn])
+        self.register()
 
         self.network = network
         self.host = host

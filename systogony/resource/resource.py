@@ -23,17 +23,6 @@ class Resource:
         self.log.info(f"New {self.__class__}: {self.name}")
         self.log.debug(f"    Spec: {json.dumps(spec)}")
 
-
-        #self.env.names[self.name].append(self)
-
-        self.fqn = tuple([(self.resource_type, self.name)])
-        #self.fqn = tuple([*parent.fqn, fqn] if parent else [fqn])
-
-        self.fqn_str = '.'.join([ '.'.join(pair) for pair in self.fqn ])
-
-        # Register 
-        self.env.register(self)
-
         # Shortcut to associated resources by type
         # self.hosts = {self.host.fqn: self.host}
         # self.interfaces = {self.fqn: self}

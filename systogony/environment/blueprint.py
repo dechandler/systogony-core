@@ -9,8 +9,7 @@ import yaml
 
 from collections import defaultdict
 
-from ..resource import Host, Network, Service, Listener
-
+from ..resource import Host, Network, Service, ServiceInstance, Listener
 
 from ..exceptions import (
     BlueprintLoaderError,
@@ -103,6 +102,7 @@ class Blueprint:
         max_iterations = 10
         prev_populated_services_len = -1
 
+        instances_data = []
         populated_services = []
         while (
             len(populated_services) < len(self.env.services)
@@ -115,11 +115,17 @@ class Blueprint:
             for svc in self.env.services.values():
                 if svc.hosts_complete:
                     continue
-                try:
-                    svc.populate_hosts()
-                except NotReadySignal:
+
+                instances = svc.get_hosts()
+                if not instances:
                     continue
-                populated_services.append(svc.name)
+
+                for inst in instances:
+                    instance = ServiceInstance(self.env, *inst)
+                    instance.prep_associations()
+                    instance.register()
+                    self.log.debug(f"Instance data: {json.dumps(instance.introspect, indent=4)}")
+
 
     def populate_env_listeners(self):
         """

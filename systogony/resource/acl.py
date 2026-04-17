@@ -31,6 +31,8 @@ class Acl(Resource):
             "acl"
         ]
         super().__init__(env, acl_spec)
+        self.fqn = tuple([(self.resource_type, self.name)])
+        self.register()
 
         self.origin = origin
         self.sources = sources or {}

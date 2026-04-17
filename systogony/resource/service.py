@@ -6,7 +6,6 @@ from collections import defaultdict, OrderedDict
 from functools import cached_property
 
 from .resource import Resource
-from .service_instance import ServiceInstance
 
 from ..exceptions import BlueprintLoaderError, MissingServiceError, NotReadySignal
 
@@ -28,6 +27,8 @@ class Service(Resource):
         self.shorthand_type_matches = ["service", "svc"]
 
         super().__init__(env, svc_spec)
+        self.fqn = tuple([(self.resource_type, self.name)])
+        self.register()
 
         self.hosts_complete = False
 
@@ -236,3 +237,28 @@ class Service(Resource):
 
         # Mark all host shorthands resolved
         self.hosts_complete = True
+
+
+    def get_hosts(self):
+
+        instances = []
+        for shorthand, overrides in self.spec.get('hosts', {}).items():
+            try:
+                matches = self.env.get_shorthand_matches(shorthand)
+            except BlueprintLoaderError:
+                log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
+                raise BlueprintLoaderError(f'No match for shorthand "{shorthand}" under service hosts {self.name}')
+
+            if [ None for m in matches if not m.hosts ]:
+                break
+
+            host_names = []
+            for match in matches:
+                for host in match.hosts.values():
+                    host_names.append(host.name)
+                    instances.append((self, host, overrides))
+            self.hosts_complete = True
+
+            self.log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
+
+        return instances if self.hosts_complete else []

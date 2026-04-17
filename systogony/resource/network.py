@@ -34,7 +34,7 @@ class Network(Resource):
         self.fqn = tuple([
             ("network", net.name) for net in self.network_lineage
         ])
-
+        self.register()
         #self.net = self._resource
 
         # Register this resource

@@ -26,6 +26,8 @@ class Host(Resource):
             "host", "machine", "system", "server", "device", "dev"
         ]
         super().__init__(env, host_spec)
+        self.fqn = tuple([(self.resource_type, self.name)])
+        self.register()
 
         # Associated resources by type
         self.hosts = {self.fqn: self}

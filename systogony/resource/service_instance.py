@@ -2,23 +2,27 @@
 
 
 """
-import logging
-
 from .resource import Resource
-
-log = logging.getLogger("systogony")
 
 
 class ServiceInstance(Resource):
+    """
+    Instance of a service on a machine.
 
+    """
+    def __init__(self, env, service, host, inst_spec=None):
+        """
+        Setup identity and discoverability with minimal
+        upfront interconnection
 
+        """
+        # Save arguments not fed into super
+        self.service = service
+        self.host = host
 
-    def __init__(self, env, service, host, inst_spec):
-
-        log.debug(f"New ServiceInstance: {host.name}.{service.name}")
-        log.debug(f"    Service FQN: {service.fqn}")
-        log.debug(f"    Host FQN:    {host.fqn}")
-
+        # Resource identity
+        self.name = service.name
+        self.fqn = tuple([*host.fqn, *service.fqn])
         self.resource_type = "service_instance"
         self.shorthand_type_matches = [
             "service-instance", "service_instance", "instance",
@@ -26,85 +30,79 @@ class ServiceInstance(Resource):
             "service", "svc"
         ]
 
-        if not inst_spec:
-            inst_spec = {}
-        inst_spec['name'] = service.name
+        # Call Resource.__init__
         super().__init__(env, inst_spec)
 
-        self.service = service
-        self.host = host
-        overrides = { k: v for k, v in (inst_spec or {}).items() }
-        self.port_overrides = overrides.get('ports', False)
+        # Lineage for walking up and down the heirarchy
+        self.parents = [host, service]  # interfaces added in prep_associations()
 
-        self.fqn = tuple([*host.fqn, *service.fqn])
+        # Inherit/override spec and ports from service
+        self.spec = {**self.service.vars}
+        self.spec.update(self.spec or {})
 
+        if 'ports' not in self.spec:
+            self.ports = self.service.ports
+        elif not self.spec['ports']:
+            self.ports = {}
+        elif type(self.spec['ports']) == dict:
+            self.ports = self.spec['ports']
+        elif type(self.port_overrides) == list:
+            self.ports = {
+                name: num for name, num
+                in self.service.ports.items()
+                if name in self.spec['ports']
+            }
 
+        # Other attributes
+        self.spec_var_ignores.extend(['mounts', 'interfaces', 'ports'])
 
-        # Associated resources by type
-        self.hosts = {self.host.fqn: self.host}  # static
-        self.interfaces = {**host.interfaces}
+    def prep_associations(self):
 
-        log.debug(overrides)
+        # Self
+        self.service_instances = {self.fqn: self}
 
+        # Direct connections
+        self.hosts = {self.host.fqn: self.host}
+        self.interfaces = (
+            self._get_spec_interfaces(self.spec.get('interfaces', {}))
+            or self._get_spec_interfaces(self.service.spec.get('interfaces', {}))
+            or self.host.interfaces
+        )
+        self.parents.extend(self.interfaces.values())
+        self.services = {self.service.fqn: self.service}
 
+        # Registries for future population
+        self.listeners = {}
+        self.acls = {'ingress': {}, 'egress': {}, 'forward': {}, 'owned': {}}
 
-        if 'interfaces' in overrides:
-            self.interfaces = self._get_spec_interfaces(
-                overrides['interfaces']
-            )
-        elif 'interfaces' in service.spec:
-            self.interfaces = self._get_spec_interfaces(
-                service.spec['interfaces']
-            )
+    def register(self):
+        """
+        Register this object with upstream objects
 
-        log.debug(f"Service Interfaces: {self.interfaces}")
-
-        #self.networks = 
-        self.services = {self.service.fqn: self.service}  # static
-        self.service_instances = {self.fqn: self}  # static (self)
-        self.listeners = {}  # listeners register themselves
+        """
+        super().register()
 
         # Register this resource
-        service.service_instances[host.fqn] = self
-        host.service_instances[service.fqn] = self
+        self.service.service_instances[self.host.fqn] = self
+        self.host.service_instances[self.service.fqn] = self
         for iface in self.interfaces.values():
             iface.service_instances[self.fqn] = self
 
 
-        # Lineage for walking up and down the heirarchy
-        self.parents = [*self.interfaces.values(), host, service]
+    @property
+    def networks(self):
 
-
-        # Other attributes
-        self.spec_var_ignores.extend(['mounts', 'interfaces', 'ports'])
-        self.spec.update(service.vars)
-        self.spec.update(overrides)
-        # self.extra_vars.update(service.vars)
-        # self.extra_vars.update(overrides)
-        # self.extra_vars = {}  # default
-
-
-        # Override service default ports
-        # self.ports = { name: num for name, num in service.ports.items() }
-        # if 'ports' in overrides:
-        #     self.ports.update(overrides['ports'])
-        #     #del overrides['ports']
-
-        # 
-
-
-        # self.extra_vars
-        # self.vars = { k: v for k, v in (service.vars).items() }
-        # self.vars.update(overrides)
-
-
-        #log.debug(f"    Data: {json.dumps(self.serialized, indent=4)}")
+        return {
+            iface.network.network.fqn: iface.network.network
+            for iface in self.interfaces.values()
+        }
 
     @property
     def introspect(self):
 
         return {
             'name': self.name,
+            'fqn': self.fqn,
             'short_fqn': self.short_fqn_str,
             'service': self.service.short_fqn_str,
             'host': self.host.short_fqn_str,
@@ -120,38 +118,13 @@ class ServiceInstance(Resource):
         extra_vars = {}
         extra_vars.update({
             'ports': self.ports,
-            'interfaces': [ iface.network.network.name for iface in self.interfaces.values() ]
-            #     iface.network.name
-            #     for iface in self.interfaces.values()
-            # ]
+            'interfaces': [
+                # iface.network.name
+                iface.network.network.name
+                for iface in self.interfaces.values()
+            ]
         })
-        #extra_vars.update(self.)
-
         return extra_vars
-
-    @property
-    def ports(self):
-
-        if self.port_overrides in [None, {}, []]:
-            return {}
-        elif self.port_overrides == False:
-            return { name: num for name, num in self.service.ports.items() }
-        elif type(self.port_overrides) == dict:
-            return self.port_overrides
-        elif type(self.port_overrides) == list:
-            return {
-                name: num for name, num
-                in self.service.ports.items()
-                if name in self.port_overrides
-            }
-
-    @property
-    def networks(self):
-
-        return {
-            iface.network.network.fqn: iface.network.network
-            for iface in self.interfaces.values()
-        }
 
 
     @property
