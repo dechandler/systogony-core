@@ -39,10 +39,7 @@ class Resource:
             'hosts', 'interfaces', 'allows', 'access', 'restrictions', 'name'
         ]
         #self.extra_vars = {}
-
-        self.parent = None
         self.children = {}
-        self.network = None
         #self.ports = None
         #self.rules = {'input': [], 'output': [], 'forward': []}
 

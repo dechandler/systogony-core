@@ -14,67 +14,88 @@ log = logging.getLogger("systogony")
 
 class Interface(Resource):
 
+    def __init__(self, env, network, host, iface_spec=None):
 
+        # Save arguments not fed into super
+        self.network = network
+        self.host = host
 
-
-
-    def __init__(self, env, iface_spec, network, host):
-
-        log.debug("New Interface")
-        log.debug(f"    Network: {network.fqn}")
-        log.debug(f"    Host:    {host.fqn}")
-
+        # Resource identity
         self.resource_type = "interface"
         self.shorthand_type_matches = [
             "interface", "iface",
             "host-interface", "host_interface", "host-iface", "host_iface",
             "net-interface", "net_interface", "net-iface", "net_iface" 
         ]
+        self.name = host.name
+        self.fqn = tuple([*network.fqn, *host.fqn])
 
+        # Call Resource.__init__
         super().__init__(env, iface_spec)
 
-        self.fqn = tuple([*network.fqn, *host.fqn])
-        self.register()
+        # Lineage for walking up and down the heirarchy
+        self.parents = [network, host]
+        # self.parent_net ??
 
-        self.network = network
-        self.host = host
+        # Other attributes
+
+        # Interface IP for isolated network
         if self.network.net_type == "isolated":
             net_cidr = ipaddress.ip_network(self.network.cidr)
             self.spec['ip'] = [*net_cidr.hosts()][1]
 
-        # Register this resource
-
-
-        log.debug(f"Registering to {self.host.name}: {network.network.fqn[0][1]}")
-        host.interfaces[network.network.fqn[0][1]] = self
-        network.interfaces[host.fqn] = self
-
-        # Associated resources by type
-        self.hosts = {self.host.fqn: self.host}  # static
-        self.interfaces = {self.fqn: self}  # static
-        self.networks = {self.network.fqn: self.network}  # static
-        # self.services  # property via service_instances if self in host interfaces
-        # self.service_instances   # property via host if self in host ifaces
-        self.listeners = {}
-
-        # Lineage for walking up and down the heirarchy
-        self.parents = [network, host]
-
-        # Other attributes
-        # self.acls_ingress = {}
-        # self.acls_egress = {}
-        # self.acls = {'ingress': self.acls_ingress, 'egress': self.acls_egress}
-
         self.spec_var_ignores.extend(['groups', 'network'])
-        # self.extra_vars = {}  # default
 
-        #network = self.spec['network']
-        #print(network, host.fqn)
 
         self.ports = {'any': "*"}
 
+        #self.default_iface = self.spec.get('default_iface', False)
 
         log.debug(f"    Interface data: {json.dumps(self.serialized, indent=4)}")
+
+    def prep_associations(self):
+
+        # Self
+        self.interfaces = {self.fqn: self}
+
+        # Direct connections
+        self.networks = {self.network.fqn: self.network}
+        self.hosts = {self.host.fqn: self.host}
+
+        # Registries for future population
+        self.listeners = {}
+        self.acls = {'ingress': {}, 'egress': {}, 'forward': {}, 'owned': {}}
+
+    def register(self):
+        """
+        Register this object with upstream objects
+
+        """
+        super().register()
+
+        # Register to top-level network
+        self.host.interfaces[self.fqn] = self
+
+        # Register to immediate parent network
+        self.network.interfaces[self.fqn] = self
+
+    @property
+    def services(self):
+        """Service associations via service_instances"""
+        return self.get_associated_resources('service_instances', 'services')
+
+    @property
+    def service_instances(self):
+        """
+        Service instance associations via host,
+        filtered for interface connection
+
+        """
+        return {
+            inst.fqn: inst
+            for inst in self.host.service_instances.values()
+            if self.fqn in [*inst.interfaces]
+        }
 
 
     @property
@@ -174,23 +195,6 @@ class Interface(Resource):
 
 
     @property
-    def services(self):
-
-        return {
-            inst.service.fqn: inst.service
-            for inst in self.service_instances.values()
-        }
-
-    @property
-    def service_instances(self):
-
-        return {
-            inst.fqn: inst
-            for inst in self.host.service_instances.values()
-            if self.fqn in [*inst.interfaces]
-        }
-
-    @property
     def addresses(self):
 
         if 'ip' not in self.spec:
@@ -209,8 +213,6 @@ class Interface(Resource):
             fw_rules[rule_type] = []
             log.debug(typed_rules)
             for rule in typed_rules.values():
-                # log.debug("STUFF")
-                # log.debug(rule)
                 fw_rules[rule_type].append(rule)
 
         extra_vars = {}

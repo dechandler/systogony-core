@@ -9,7 +9,7 @@ import yaml
 
 from collections import defaultdict
 
-from ..resource import Host, Network, Service, ServiceInstance, Listener
+from ..resource import Host, Network, Interface, Service, ServiceInstance, Listener
 
 from ..exceptions import (
     BlueprintLoaderError,
@@ -51,7 +51,14 @@ class Blueprint:
         host_groups = defaultdict(list)
 
         for host_name, host_spec in self.blueprint['hosts'].items():
-            host = self._generate_resource(Host, host_name, host_spec)
+
+            host_spec = {} if host_spec is None else host_spec
+            host_spec['name'] = host_name
+
+            host = Host(self.env, host_spec)
+            host.prep_associations()
+            host.register()
+
             for group_name in host.groups:
                 host_groups[group_name].append(host)
 
@@ -77,7 +84,13 @@ class Blueprint:
 
         """
         for host in self.env.hosts.values():
-            host.populate_interfaces()
+            host_ifaces_data = host.get_interfaces_data()
+            for data in host_ifaces_data:
+                iface = Interface(
+                    self.env, data[0], host, data[1]
+                )
+                iface.prep_associations()
+                iface.register()
 
     def populate_env_services(self):
 
