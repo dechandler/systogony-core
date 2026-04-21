@@ -11,14 +11,14 @@ from ..exceptions import BlueprintLoaderError, MissingServiceError
 class Service(Resource):
 
 
-    def __init__(self, env, svc_spec, svc_defaults):
+    def __init__(self, env, svc_spec, defaults=None):
         """
         Setup identity and discoverability with minimal
         upfront interconnection
 
         """
         # Save arguments not fed into super
-        self.svc_defaults = svc_defaults  # env.config['svc_defaults']
+        self.defaults = defaults or {}  # env.config['defaults']
 
         # Resource identity
         self.resource_type = "service"
@@ -137,14 +137,14 @@ class Service(Resource):
 
         if not parent:
             self.spec['service'] = self.name
-            if self.name in self.svc_defaults:
-                inherited = self.svc_defaults[self.name]
+            if self.name in self.defaults:
+                inherited = self.defaults[self.name]
             else:
                 inherited = {}
 
-        elif parent in self.svc_defaults:
+        elif parent in self.defaults:
             self.spec['service'] = parent
-            inherited = self.svc_defaults[parent]
+            inherited = self.defaults[parent]
 
         elif parent in self.env.blueprint['services']:
             if parent == self.name:
@@ -179,29 +179,30 @@ class Service(Resource):
         }
 
 
-    def get_hosts(self):
+    def get_instances_data(self):
 
         instances = []
         for shorthand, overrides in self.spec.get('hosts', {}).items():
+            overrides = overrides or {}
             try:
                 matches = self.env.get_shorthand_matches(shorthand)
             except BlueprintLoaderError:
                 self.log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
                 raise BlueprintLoaderError(f'No match for shorthand "{shorthand}" under service hosts {self.name}')
 
-            if [ None for m in matches if not m.hosts ]:
-                break
-
             host_names = []
             for match in matches:
                 for host in match.hosts.values():
+                    if not match.hosts:
+                        return False
                     host_names.append(host.name)
-                    instances.append((self, host, overrides))
-            self.hosts_complete = True
+                    inst_spec = {'name': host.name, **overrides}
+                    instances.append((inst_spec, host))
 
-            self.log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
+        self.hosts_complete = True
+        self.log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
 
-        return instances if self.hosts_complete else []
+        return instances
 
 
     def handle_access(self):

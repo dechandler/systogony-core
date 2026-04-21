@@ -12,7 +12,7 @@ class ServiceInstance(Resource):
     Instance of a service on a machine.
 
     """
-    def __init__(self, env, service, host, inst_spec=None):
+    def __init__(self, env, inst_spec, service=None, host=None):
         """
         Setup identity and discoverability with minimal
         upfront interconnection
@@ -33,7 +33,7 @@ class ServiceInstance(Resource):
         ]
 
         # Call Resource.__init__
-        super().__init__(env)
+        super().__init__(env, inst_spec)
 
         # Lineage for walking up and down the heirarchy
         self.parents = [host, service]  # interfaces added in prep_associations()

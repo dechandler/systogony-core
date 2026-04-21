@@ -19,35 +19,26 @@ class Network(Resource):
     def __init__(self, env, net_spec, parent_net=None):
 
 
-        log.info(f"New network: {net_spec['name']} ({net_spec['type']})")
-        log.debug(f"    Spec: {json.dumps(net_spec, indent=4)}")
-
-        self.resource_type = "network"
-        self.shorthand_type_matches = ["network", "net", "subnet"]
-        super().__init__(env, net_spec)
-
+        # Save arguments not fed into super
         self.parent_net = parent_net
 
+        # Resource identity
+        self.name = net_spec['name']
+        # late fqn construction
+        self.resource_type = "network"
+        self.shorthand_type_matches = ["network", "net", "subnet"]
+
+        # Call Resource.__init__
+        super().__init__(env, net_spec)
+
+        # Lineage for walking up and down the heirarchy
         self.network_lineage = self.get_net_lineage(self)
         self.network = self.network_lineage[0]
 
+        # Set late fqn
         self.fqn = tuple([
             ("network", net.name) for net in self.network_lineage
         ])
-        self.register()
-        #self.net = self._resource
-
-        # Register this resource
-        # if parent_net:
-        #     parent_net.subnets[self.fqn] = self
-        if parent_net:
-            parent_net.subnets[self.name] = self
-
-
-        self.interfaces = {}  # registry of Interface by .fqn
-        self.networks = {self.fqn: self}  # static (self)
-        # self.services  # property via service_instances
-        # self.service_instances  # property via host if self in host ifaces
 
         # Other attributes
         self.claims_default = self.spec.get('default', True)
@@ -64,63 +55,38 @@ class Network(Resource):
 
 
         # Lineage for walking up and down the heirarchy
-        self.parents = [] if parent_net is None else [parent_net]
+        self.parents = [] if self.parent_net is None else [self.parent_net]
         self.children = self.subnets
 
 
-        # Determine network CIDR
-        if 'cidr' in net_spec:
-            self.cidr = self.spec['cidr']
-        elif not parent_net:
-            raise BlueprintLoaderError(f"No CIDR specified and no parent net for {self.name}")
-        elif 'cidr_prefix_offset' in net_spec and parent_net.cidr:
-            self.cidr = self._get_subnet_cidr(
-                parent_net.cidr,
-                net_spec['cidr_prefix_offset'],
-                net_spec['cidr_index']
-            )
-        else:
-            raise BlueprintLoaderError(f"No cidr or constructor: {self.name}")
-
-        # Generate subnets by scheme determined by net_type
-        if self.net_type == "router":
-            self.gen_router_subnets()
-        if self.net_type == "isolation":
-            self.gen_isolation_subnets()
 
         self.ports = {'any': "*"}
 
         log.debug(f"Network data: {json.dumps(self.serialized, indent=4)}")
 
+    def prep_associations(self):
+        """
+        Called after __init__ to establish this object's
+        connection points with the resource graph
 
-    # @cached_property
-    # def extra_vars(self):
+        """
+        # Self
+        self.networks = {self.fqn: self}
 
-    #     return {
-    #         'cidr': self.cidr,
-    #         'rules': {'forward': self.rules['forward']}
-    #     }
+        self.interfaces = {}  # registry of Interface by .fqn
+        # self.services  # property via service_instances
+        # self.service_instances  # property via host if self in host ifaces
 
-    # @property
-    # def metahost_name(self):
+    def register(self):
+        """
+        Register this object with upstream objects
 
-    #     return f"net_{self.short_fqn_str}_metahost"
+        """
+        super().register()
 
-    @property
-    def introspect(self):
-
-        return {
-            'name': self.name,
-            'short_fqn': self.short_fqn_str,
-            'cidr': self.cidr,
-            'net_type': self.net_type,
-            #'parent': net.parent,
-            'hosts': [host.short_fqn_str for host in self.hosts.values()],
-            'interfaces': [iface.short_fqn_str for iface in self.interfaces.values()],
-            'subnets': [*self.subnets],
-            'vars': self.vars
-        }
-
+        # Register to prior resources
+        if self.parent_net:
+            self.parent_net.subnets[self.name] = self
 
     @property
     def hosts(self):
@@ -138,29 +104,6 @@ class Network(Resource):
 
         return hosts
 
-    def gen_isolation_subnets(self):
-
-        network = ipaddress.ip_network(self.cidr)
-        isolation_cidrs = list(network.subnets(new_prefix=30))
-        for i, host in enumerate(self.hosts.values()):
-            subnet_spec = {
-                'name': host.name,
-                'type': "isolated",
-                'cidr': str(isolation_cidrs[i + 1])  # skip first subnet
-            }
-            Network(self.env, subnet_spec, parent_net=self)
-            #self.subnets[host.name].hosts = {host.fqn: host}
-
-
-
-    def gen_router_subnets(self):
-
-        for subnet_name, subnet_spec in self.spec.get('subnets', {}).items():
-            subnet_spec['name'] = subnet_name
-            Network(self.env, subnet_spec, parent_net=self)
-
-
-
     @property
     def services(self):
 
@@ -171,11 +114,6 @@ class Network(Resource):
 
     @property
     def service_instances(self):
-
-        # instances = {}
-        # for iface in self.interfaces.values():
-        #     for inst in iface.host.service_instances.values():
-        #         if iface in inst.interfaces
 
         return {
             inst.fqn: inst
@@ -191,6 +129,66 @@ class Network(Resource):
             listeners.update(iface.listeners)
 
         return listeners
+
+
+    @property
+    def introspect(self):
+
+        return {
+            'name': self.name,
+            'short_fqn': self.short_fqn_str,
+            'cidr': self.cidr,
+            'net_type': self.net_type,
+            #'parent': net.parent,
+            'hosts': [host.short_fqn_str for host in self.hosts.values()],
+            'interfaces': [iface.short_fqn_str for iface in self.interfaces.values()],
+            'subnets': [*self.subnets],
+            'vars': self.vars
+        }
+
+
+    @cached_property
+    def cidr(self):
+
+        # Determine network CIDR
+        if 'cidr' in self.spec:
+            return self.spec['cidr']
+        elif not self.parent_net:
+            raise BlueprintLoaderError(f"No CIDR specified and no parent net for {self.name}")
+        elif 'cidr_prefix_offset' in self.spec and self.parent_net.cidr:
+            offset = self.spec['cidr_prefix_offset']
+            new_prefix = int(self.parent_net.cidr.split('/')[1]) + offset
+            return str(
+                list(ipaddress.IPv4Network(
+                    self.parent_net.cidr
+                ).subnets(
+                    new_prefix=new_prefix
+                ))[offset]
+            )
+        else:
+            raise BlueprintLoaderError(f"No cidr or constructor: {self.name}")
+
+
+    def get_subnets_data(self):
+
+        subnets = []
+        if self.net_type == "router":
+            for name, subnet_spec in self.spec.get('subnets', {}).items():
+                subnet_spec['name'] = name
+                subnets.append(subnet_spec)
+        if self.net_type == "isolation":
+            network = ipaddress.ip_network(self.cidr)
+            isolation_cidrs = list(network.subnets(new_prefix=30))
+            for i, host in enumerate(self.hosts.values()):
+                subnet_spec = {
+                    'name': host.name,
+                    'type': "isolated",
+                    'cidr': str(isolation_cidrs[i + 1])  # skip first subnet
+                }
+                subnets.append(subnet_spec)
+
+        return subnets
+
 
     # @property
     # def interfaces(self):
@@ -252,14 +250,3 @@ class Network(Resource):
 
         return self.subnets
 
-
-
-    def _get_subnet_cidr(self, parent_cidr, prefix_offset, index):
-
-        return str(
-            list(ipaddress.IPv4Network(
-                parent_cidr
-            ).subnets(
-                new_prefix=(int(parent_cidr.split('/')[1]) + prefix_offset)
-            ))[index]
-        )

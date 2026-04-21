@@ -15,7 +15,9 @@ class Listener(Resource):
     the same connection over a different network. 
 
     """
-    def __init__(self, env, interface, service_instance):
+    def __init__(
+            self, env, listener_spec, interface=None, service_instance=None
+    ):
         """
         Setup identity and discoverability with minimal
         upfront interconnection

@@ -40,24 +40,27 @@ class Blueprint:
 
 
 
-    def _generate_resource(self, ResourceClass, name, spec, **kwargs):
+    def _generate_resource(self, ResourceClass, spec, name=None, **kwargs):
 
         spec = {} if spec is None else spec
-        spec['name'] = name
-        return ResourceClass(self.env, spec, **kwargs)
+        if name is None:
+            if 'name' not in spec:
+                raise BlueprintLoaderError(f"No name to generate: {ResourceClass.__name__}, {str({**kwargs})}")
+        else:
+            spec['name'] = name
+
+        resource = ResourceClass(self.env, spec, **kwargs)
+        resource.prep_associations()
+        resource.register()
+
+        return resource
 
     def populate_env_hosts(self):
 
         host_groups = defaultdict(list)
 
         for host_name, host_spec in self.blueprint['hosts'].items():
-
-            host_spec = {} if host_spec is None else host_spec
-            host_spec['name'] = host_name
-
-            host = Host(self.env, host_spec)
-            host.prep_associations()
-            host.register()
+            host = self._generate_resource(Host, host_spec, name=host_name)
 
             for group_name in host.groups:
                 host_groups[group_name].append(host)
@@ -67,16 +70,28 @@ class Blueprint:
             for group_name, host_list in host_groups.items()
         }
 
+    def _generate_subnets(self, net):
+        subnets = []
+        for subnet_spec in net.get_subnets_data():
+            subnet = self._generate_resource(Network,
+                subnet_spec, parent_net=net
+            )
+            subnets.append(subnet)
+            subnets.extend(self._generate_subnets(subnet))
+
+        return subnets
+
     def populate_env_networks(self):
 
         # Generate WAN pseudo-network
-        self._generate_resource(
-            Network, 'wan', {'type': "wan", 'cidr': "0.0.0.0/0"}
+        wan_net = self._generate_resource(Network,
+            {'type': "wan", 'cidr': "0.0.0.0/0"}, name="wan"
         )
 
-        # Create top level network objects (which create their subnets)
+        # Create top level network objects and their subnets recursively
         for net_name, net_spec in self.blueprint['networks'].items():
-            self._generate_resource(Network, net_name, net_spec)
+            net = self._generate_resource(Network, net_spec, name=net_name)
+            self._generate_subnets(net)
 
     def populate_env_interfaces(self):
         """
@@ -86,19 +101,18 @@ class Blueprint:
         for host in self.env.hosts.values():
             host_ifaces_data = host.get_interfaces_data()
             for data in host_ifaces_data:
-                iface = Interface(
-                    self.env, data[0], host, data[1]
+                self._generate_resource(Interface,
+                    data[0], host=host, network=data[1]
                 )
-                iface.prep_associations()
-                iface.register()
 
     def populate_env_services(self):
 
         for svc_name, svc_spec in self.blueprint['services'].items():
             svc_spec['name'] = svc_name
-            svc = Service(self.env, svc_spec, self.svc_defaults)
-            svc.prep_associations()
-            svc.register()
+            svc = self._generate_resource(Service,
+                svc_spec, name=svc_name, defaults=self.svc_defaults
+            )
+
 
     def populate_env_service_instances(self):
         """
@@ -130,16 +144,18 @@ class Blueprint:
                 if svc.hosts_complete:
                     continue
 
-                instances = svc.get_hosts()
-                if not instances:
+                data = svc.get_instances_data()
+                if data is False:
                     continue
 
-                for inst in instances:
-                    instance = ServiceInstance(self.env, *inst)
-                    instance.prep_associations()
-                    instance.register()
+                service_instances = []
+                for inst_data in data:
+                    instance = self._generate_resource(ServiceInstance,
+                        inst_data[0], service=svc, host=inst_data[1]
+                    )
                     self.log.debug(f"Instance data: {json.dumps(instance.introspect, indent=4)}")
 
+                populated_services.append(svc.name)
 
     def populate_env_listeners(self):
         """
@@ -148,9 +164,10 @@ class Blueprint:
         """
         for inst in self.env.service_instances.values():
             for iface in inst.interfaces.values():
-                listener = Listener(self.env, iface, inst)
-                listener.prep_associations()
-                listener.register()
+                listener = self._generate_resource(Listener,
+                    {'name': f"{iface.name}-{inst.name}"},
+                    interface=iface, service_instance=inst
+                )
                 self.log.debug(f"Listener data: {json.dumps(listener.introspect, indent=4)}")
 
 

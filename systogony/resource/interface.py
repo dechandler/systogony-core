@@ -14,7 +14,7 @@ log = logging.getLogger("systogony")
 
 class Interface(Resource):
 
-    def __init__(self, env, network, host, iface_spec=None):
+    def __init__(self, env, iface_spec, network=None, host=None):
 
         # Save arguments not fed into super
         self.network = network
@@ -76,8 +76,14 @@ class Interface(Resource):
         # Register to top-level network
         self.host.interfaces[self.fqn] = self
 
-        # Register to immediate parent network
-        self.network.interfaces[self.fqn] = self
+        # Recursively register to all parent networks
+        def recursive_net_register(net):
+            net.interfaces[self.fqn] = self
+            self.log.debug(f"Registered {self.name} to {net.name}")
+
+            if net.parents:
+                recursive_net_register(net)
+        recursive_net_register(self.network)
 
     @property
     def services(self):
@@ -222,7 +228,7 @@ class Interface(Resource):
             extra_vars['fqdn'] = f"{self.host.name}.{self.network.network.spec['domain']}"
         extra_vars.update({
             'net_name': self.network.network.name,
-            'default': self.is_default_iface,
+            'default': self == self.host.default_iface,
             'firewall_rules': fw_rules
         })
         return extra_vars
