@@ -2,11 +2,14 @@
 
 
 """
+import logging
+
 from .resource import Resource
 from .service_instance import ServiceInstance
 
 from ..exceptions import BlueprintLoaderError, MissingServiceError
 
+log = logging.getLogger("systogony")
 
 class Service(Resource):
 
@@ -133,7 +136,7 @@ class Service(Resource):
     def var_inheritance(self):
 
         parent = self.spec.get('service')
-        self.log.debug(f"{self.name} inherits from {parent}")
+        log.debug(f"{self.name} inherits from {parent}")
 
         if not parent:
             self.spec['service'] = self.name
@@ -154,7 +157,7 @@ class Service(Resource):
         else:
             raise MissingServiceError("")
 
-        self.log.debug(f"{self.name} inherits from {parent}: {inherited}")
+        log.debug(f"{self.name} inherits from {parent}: {inherited}")
 
         return {
             k: v for k, v
@@ -165,12 +168,12 @@ class Service(Resource):
     @property
     def vars(self):
 
-        self.log.debug("SERVICE VARS")
+        log.debug("SERVICE VARS")
         rvars = {
             k: v for k, v
             in self.var_inheritance.items()
         }
-        self.log.debug(f"  Inheriting: {rvars}")
+        log.debug(f"  Inheriting: {rvars}")
         rvars.update(self.spec)
 
         return {
@@ -187,7 +190,7 @@ class Service(Resource):
             try:
                 matches = self.env.get_shorthand_matches(shorthand)
             except BlueprintLoaderError:
-                self.log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
+                log.error(f"BlueprintLoaderError for {self.name}: {shorthand}")
                 raise BlueprintLoaderError(f'No match for shorthand "{shorthand}" under service hosts {self.name}')
 
             host_names = []
@@ -200,7 +203,7 @@ class Service(Resource):
                     instances.append((inst_spec, host))
 
         self.hosts_complete = True
-        self.log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
+        log.info(f"Hosts running {self.name}: {', '.join(host_names)}")
 
         return instances
 

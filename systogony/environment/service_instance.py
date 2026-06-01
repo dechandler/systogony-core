@@ -2,9 +2,14 @@
 
 
 """
+import logging
+
 from .resource import Resource
 
 from ..exceptions import BlueprintLoaderError
+
+
+log = logging.getLogger("systogony")
 
 
 class ServiceInstance(Resource):

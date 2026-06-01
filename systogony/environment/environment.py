@@ -25,7 +25,6 @@ class Environment:
     def __init__(self, config):
 
         self.config = config
-        self.log = config.log
 
         #self.query = ResourceShorthandQuery(self)
 
@@ -96,7 +95,7 @@ class Environment:
 
     def get_shorthand_matches(self, shorthand_str):
 
-        self.log.debug(f"Shorthand Lookup: {shorthand_str}")
+        log.debug(f"Shorthand Lookup: {shorthand_str}")
 
         # Split shorthand on . to 
         shorthand = shorthand_str.split('.')
@@ -118,7 +117,7 @@ class Environment:
         matches = { k: [] for k in rtype_priority_order }
         for resource in self.names.get(name, []):
             if resource.is_shorthand_match(shorthand):
-                self.log.debug(f"Possible match: '{shorthand_str}' to {resource.name}")
+                log.debug(f"Possible match: '{shorthand_str}' to {resource.name}")
                 matches[resource.resource_type].append(resource)
 
         # Iterate resource type priorities and return a single resource

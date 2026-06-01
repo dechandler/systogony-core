@@ -1,10 +1,13 @@
 
 import json
+import logging
 
 from .resource import Resource
 from .service_instance import ServiceInstance
 
 from ..exceptions import BlueprintLoaderError, MissingServiceError, NotReadySignal
+
+log = logging.getLogger("systogony")
 
 
 class Listener(Resource):

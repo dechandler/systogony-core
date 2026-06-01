@@ -11,6 +11,9 @@ from declib import DeclibConfig
 from .exceptions import NoSuchEnvironmentError, BlueprintLoaderError
 
 
+log = logging.getLogger("systogony")
+
+
 class SystogonyConfig(DeclibConfig):
     """
 
@@ -92,7 +95,7 @@ class SystogonyConfig(DeclibConfig):
 
         # Warn if any services didn't resolve to a root service
         if len(self.defaults) < len(self.raw_defaults):
-            self.log.warning(f"Unresolved services: {set(self.raw_defaults) - set(self.defaults)}")
+            log.warning(f"Unresolved services: {set(self.raw_defaults) - set(self.defaults)}")
 
         return self.defaults
 
@@ -107,7 +110,7 @@ class SystogonyConfig(DeclibConfig):
             os.path.dirname(os.path.abspath(__file__)),
             "data/services.d"
         )
-        self.log.info(f"Svc defaults directory: {defaults_dir}")
+        log.info(f"Svc defaults directory: {defaults_dir}")
 
         # Walk services.d and compile list of .yaml file paths
         paths = [
@@ -123,15 +126,15 @@ class SystogonyConfig(DeclibConfig):
                 # Load defaults file
                 with open(path) as fh:
                     svc_vars = yaml.safe_load(fh)
-                self.log.debug(f"Loaded svc defaults: {path}")
+                log.debug(f"Loaded svc defaults: {path}")
 
             except yaml.scanner.ScannerError:
                 # Not yaml parseable - drop a warning and ignore
-                self.log.warn(f"File with .yaml extension at {path} is not YAML parseable, aborting...")
+                log.warn(f"File with .yaml extension at {path} is not YAML parseable, aborting...")
                 continue
             except Exception as e:
                 # Catchall - deal with this if it comes up
-                self.log.warn(' '.join([
+                log.warn(' '.join([
                     "Unexpected exception while loading",
                     f"yaml at {path}: ({e.__class__}) {e}"
                 ]))
@@ -143,7 +146,7 @@ class SystogonyConfig(DeclibConfig):
                 self.defaults[svc_name] = svc_vars
             self.raw_defaults[svc_name] = svc_vars
 
-        self.log.debug(f"Resolved service defaults: {[*self.defaults.keys()]}")
+        log.debug(f"Resolved service defaults: {[*self.defaults.keys()]}")
 
 
     def _resolve_service(self, svc_name, svc_vars):

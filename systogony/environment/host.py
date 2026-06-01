@@ -2,12 +2,15 @@
 
 """
 import json
+import logging
 
 from functools import cached_property
 
 from .resource import Resource
 
 from ..exceptions import BlueprintLoaderError
+
+log = logging.getLogger("systogony")
 
 
 class Host(Resource):
@@ -142,8 +145,8 @@ class Host(Resource):
         rules = {}
         for iface in self.interfaces.values():
             rules.update(iface.firewall_rules)
-        self.log.debug("Firewall Rules")
-        self.log.debug(rules)
+        log.debug("Firewall Rules")
+        log.debug(rules)
         return rules
 
 
@@ -174,7 +177,7 @@ class Host(Resource):
             iface_spec = iface_spec or {}
             iface_spec['name'] = self.name
 
-            self.log.debug(
+            log.debug(
                  f"Generating interface {iface_net_name}.{self.name}"
                 f" with spec: {json.dumps(iface_spec)}"
             )

@@ -79,7 +79,7 @@ class Interface(Resource):
         # Recursively register to all parent networks
         def recursive_net_register(net):
             net.interfaces[self.fqn] = self
-            self.log.debug(f"Registered {self.name} to {net.name}")
+            log.debug(f"Registered {self.name} to {net.name}")
 
             if net.parents:
                 recursive_net_register(net)

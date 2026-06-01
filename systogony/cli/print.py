@@ -3,6 +3,7 @@
 
 """
 import json
+import logging
 import os
 import socket
 import sys
@@ -11,6 +12,8 @@ import sys
 from .cli import CliInterface
 
 from ..api import AnsibleApi, TerraformApi, IntrospectionApi
+
+log = logging.getLogger("systogony")
 
 
 class PrintCli(CliInterface):
@@ -60,7 +63,7 @@ class PrintCli(CliInterface):
 
         for arg in args:
             if arg not in all_partials:
-                self.log.error(f"{arg} not a valid introspection arg")
+                log.error(f"{arg} not a valid introspection arg")
 
         api = IntrospectionApi(self.config, partials=args)
         print(json.dumps(api.introspection, indent=4))

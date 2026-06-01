@@ -2,12 +2,15 @@
 
 
 """
+import logging
 import re
 import sys
 
 from subprocess import Popen, PIPE
 
 from declib import DeclibCli
+
+log = logging.getLogger("systogony")
 
 
 class CliInterface(DeclibCli):
@@ -40,7 +43,7 @@ class CliInterface(DeclibCli):
         op_name, handler = None, None
         if args[0] in self.config['environments']:
             env_name = args.pop(0)
-            self.log.debug(f"Recognized environment name ({env_name})")
+            log.debug(f"Recognized environment name ({env_name})")
             self.config.update(self.config['environments'][env_name])
             self.config['env_name'] = env_name
             handler = self.__class__(self.config).handle_args
