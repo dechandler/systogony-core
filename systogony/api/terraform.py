@@ -13,7 +13,7 @@ from jinja2 import Template
 
 from .api import ApiInterface
 
-from ..environment import Environment
+from ..constructor import EnvironmentConstructor
 
 
 class TerraformApi(ApiInterface):
@@ -28,7 +28,7 @@ class TerraformApi(ApiInterface):
         if cache:
             return cache
 
-        env = Environment(self.config)
+        env = EnvironmentConstructor(self.config).env
 
         tmpl_vars = {'linode_systems': {}}
         tmpl_vars.update(env.config)
@@ -53,7 +53,7 @@ class TerraformApi(ApiInterface):
 
         os.makedirs(self.config['tf_env_dir'], exist_ok=True)
 
-        env = Environment(self.config)
+        env = EnvironmentConstructor(self.config).env
         template_env = (
             env.vars.get('template_env')
             or self.config['env_name']

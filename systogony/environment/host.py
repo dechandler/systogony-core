@@ -172,7 +172,7 @@ class Host(Resource):
         # Create and register interfaces
         for iface_net_name, iface_spec in self.spec.get('interfaces', {}).items():
             iface_spec = iface_spec or {}
-            iface_spec['name'] = iface_net_name
+            iface_spec['name'] = self.name
 
             self.log.debug(
                  f"Generating interface {iface_net_name}.{self.name}"
@@ -195,7 +195,7 @@ class Host(Resource):
                     f" for {iface_net_name} in {self.short_fqn_str}"
                 )
 
-            ifaces_data.append((iface_spec, networks[0]))
+            ifaces_data.append((iface_spec, networks[0].network))
 
         return ifaces_data
 

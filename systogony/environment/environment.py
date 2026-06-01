@@ -7,9 +7,7 @@ from functools import cached_property
 
 import yaml
 
-from .blueprint import Blueprint
-
-from ..resource import Acl
+#from ..environment import Acl
 
 from ..exceptions import (
     BlueprintLoaderError,
@@ -38,18 +36,6 @@ class Environment:
             self.services, self.service_instances,
             self.listeners, self.acls,
         ) = {}, {}, {}, {}, {}, {}, {}, {}, {}
-
-        self.blueprint = Blueprint(self)
-        self.blueprint.populate_env_hosts()
-        self.blueprint.populate_env_networks()
-        self.blueprint.populate_env_interfaces()
-        self.blueprint.populate_env_services()
-        self.blueprint.populate_env_service_instances()
-        self.blueprint.populate_env_listeners()
-        #self.blueprint.populate_env_acls()
-
-        self.vars = self.blueprint['vars']
-
 
 
     @property
@@ -95,6 +81,18 @@ class Environment:
         }
         registries[resource.resource_type][resource.fqn] = resource
 
+    def get_single_shorthand_match(self, shorthand_str):
+
+        matches = self.get_shorthand_matches(shorthand_str)
+
+        # Error if multiple results when single specified
+        if len(matches[rtype]) != 1:
+            raise BlueprintLoaderError(
+                f"Too many equal-priority matches for {shorthand_str}: "
+                ', '.join([ m.short_fqn_str for m in matches.values() ])
+            )
+
+        return [ m for m in matches.values() ][0]
 
     def get_shorthand_matches(self, shorthand_str):
 
@@ -108,27 +106,34 @@ class Environment:
         #   each resource with that name
         name = shorthand[-1]
 
-        rtypes = ['service', 'service_instance', 'host', 'network', 'interface']
+        rtype_priority_order = [
+            'interface',   # <net>.<host>
+            'listener',    # <net>.<host>.<svc>
+            'service_instance',  # <host>.<svc>
+            'service',     # svc.name
+            'host',       # host.name
+            'network'  # network.name
+        ]
 
-        matches = { k: [] for k in rtypes }
+        matches = { k: [] for k in rtype_priority_order }
         for resource in self.names.get(name, []):
             if resource.is_shorthand_match(shorthand):
                 self.log.debug(f"Possible match: '{shorthand_str}' to {resource.name}")
                 matches[resource.resource_type].append(resource)
 
         # Iterate resource type priorities and return a single resource
-        for rtype in rtypes:
+        for rtype in rtype_priority_order:
             if matches[rtype]:
                 return matches[rtype]
 
         # Error if no matches for shorthand
         raise BlueprintLoaderError(f"No resource matching {shorthand_str}")
 
-    def gen_acl(self, origin, acl_spec, sources, destinations):
+    def gen_acl(self, acl_spec, origin, sources, destinations):
         """
 
 
         Called from Resource._gen_acls_by_spec_type
 
         """
-        Acl(self, origin, acl_spec, sources, destinations)
+        Acl(self, acl_spec, origin, sources, destinations)

@@ -11,8 +11,6 @@ from functools import cached_property
 
 from declib import DeclibApi
 
-from ..environment import Environment
-
 
 class ApiInterface(DeclibApi):
 

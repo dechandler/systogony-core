@@ -10,7 +10,7 @@ from functools import cached_property
 
 from .api import ApiInterface
 
-from ..environment import Environment
+from ..constructor import EnvironmentConstructor
 
 
 class AnsibleApi(ApiInterface):
@@ -57,7 +57,7 @@ class AnsibleApi(ApiInterface):
         if cache:
             return cache
 
-        env = Environment(self.config)
+        env = EnvironmentConstructor(self.config).env
         hostvars = defaultdict(dict)
         hostvars.update({
             host.name: host.vars

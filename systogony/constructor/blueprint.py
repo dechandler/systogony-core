@@ -9,7 +9,7 @@ import yaml
 
 from collections import defaultdict
 
-from ..resource import Host, Network, Interface, Service, ServiceInstance, Listener
+from ..environment import Host, Network, Interface, Service, ServiceInstance, Listener
 
 from ..exceptions import (
     BlueprintLoaderError,
@@ -25,6 +25,7 @@ class Blueprint:
     def __init__(self, env):
 
         self.env = env
+        self.env.blueprint = self
         self.config = env.config
         self.log = self.config.log
 
@@ -100,10 +101,12 @@ class Blueprint:
         """
         for host in self.env.hosts.values():
             host_ifaces_data = host.get_interfaces_data()
+
             for data in host_ifaces_data:
                 self._generate_resource(Interface,
                     data[0], host=host, network=data[1]
                 )
+
 
     def populate_env_services(self):
 

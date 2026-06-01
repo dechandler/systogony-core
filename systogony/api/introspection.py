@@ -10,7 +10,7 @@ from functools import cached_property
 
 from .api import ApiInterface
 
-from ..environment import Environment
+from ..constructor import EnvironmentConstructor
 
 
 class IntrospectionApi(ApiInterface):
@@ -24,8 +24,7 @@ class IntrospectionApi(ApiInterface):
 
         super().__init__(config)
 
-        self.env = Environment(self.config)
-
+        self.env = EnvironmentConstructor(self.config).env
 
     @property
     def introspection(self):
