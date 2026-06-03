@@ -11,6 +11,7 @@ from collections import defaultdict
 from .blueprint import Blueprint
 
 from .constructor import Constructor
+from .hosts import HostsConstructor
 
 from ..environment import (
     Environment, Host, Network, Interface, Service, ServiceInstance, Listener
@@ -26,8 +27,7 @@ class EnvironmentConstructor(Constructor):
     def __init__(self, config):
 
         env = Environment(config)
-
-        super().__init__(config, Blueprint(env), env, Environment)
+        self.blueprint = Blueprint(env)
 
         self.specs = {
             'hosts': {},
@@ -38,6 +38,10 @@ class EnvironmentConstructor(Constructor):
             'listeners': {}
         }
 
+        super().__init__(env, self.blueprint.blueprint)
+
+
+
     def regularize(self):
         """
 
@@ -46,8 +50,8 @@ class EnvironmentConstructor(Constructor):
 
     def populate(self):
 
+        HostsConstructor(self.env, self.spec['hosts'])
 
-        self.populate_env_hosts()
         self.populate_env_networks()
         self.populate_env_interfaces()
         self.populate_env_services()
@@ -75,20 +79,6 @@ class EnvironmentConstructor(Constructor):
 
         return resource
 
-    def populate_env_hosts(self):
-
-        host_groups = defaultdict(list)
-
-        for host_name, host_spec in self.blueprint.blueprint['hosts'].items():
-            host = self._generate_resource(Host, host_spec, name=host_name)
-
-            for group_name in host.groups:
-                host_groups[group_name].append(host)
-
-        self.env.host_groups = {
-            group_name: sorted(host_list)
-            for group_name, host_list in host_groups.items()
-        }
 
     def _generate_subnets(self, net):
         subnets = []
