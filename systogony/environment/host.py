@@ -159,7 +159,7 @@ class Host(Resource):
                 for inst in self.service_instances.values()
             },
             'network_interfaces': {
-                iface.name: iface.vars
+                iface.short_fqn_str: iface.vars
                 for iface in self.interfaces.values()
             },
             'mounts': self.mounts,

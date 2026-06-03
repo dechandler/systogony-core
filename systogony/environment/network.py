@@ -163,11 +163,10 @@ class Network(Resource):
                     self.parent_net.cidr
                 ).subnets(
                     new_prefix=new_prefix
-                ))[offset]
+                ))[self.spec['cidr_index']]
             )
         else:
             raise BlueprintLoaderError(f"No cidr or constructor: {self.name}")
-
 
     def get_subnets_data(self):
 
