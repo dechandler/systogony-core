@@ -41,15 +41,20 @@ class Network(Resource):
         ])
 
         # Other attributes
+        self.long_name = self.spec['long_name']
+        self.full_name = self.spec['full_name']
+        self.parent_full_name = self.spec['parent_full_name']
         self.claims_default = self.spec.get('default', True)
         self.net_type = self.spec['type']
+        self.domain = self.spec.get('domain')
         self.subnets = {}  # registry of Network
         # self.acls_forward = {}  # registry of Acl
         #self.acls = {'forward': {}}
 
         self.spec_var_ignores.extend([
             'subnets', 'cidr', 'cidr_prefix_offset', 'cidr_index',
-            'type', 'router'
+            'type', 'router', 'long_name', 'full_name', 'parent_full_name',
+            'domain', 'default', 'vars'
         ])
         # self.extra_vars  # property
 
@@ -137,6 +142,11 @@ class Network(Resource):
         return {
             'name': self.name,
             'short_fqn': self.short_fqn_str,
+            'long_name': self.long_name,
+            'full_name': self.full_name,
+            'domain': self.domain,
+            'claims_default': self.claims_default,
+            'parent_full_name': self.parent_full_name,
             'cidr': self.cidr,
             'net_type': self.net_type,
             #'parent': net.parent,
@@ -218,34 +228,4 @@ class Network(Resource):
                 for subnet in self.subnets.values()
             }
         }
-
-    def add_host(self, host):
-
-        self.hosts[host.fqn] = host
-        if self.parent_net:
-            self.parent_net.add_host(host)
-
-
-    def generate_isolated_networks(self, group_host_names):
-
-        if self.net_type != "isolation":
-            return {}
-
-        network = ipaddress.ip_network(self.cidr)
-        isolation_cidrs = list(network.subnets(new_prefix=30))
-
-        for i, host_name in enumerate(group_host_names):
-            self.subnets[host_name] = Network(
-                {
-                    'name': host_name,
-                    'type': "isolated",
-                    'cidr': isolation_cidrs[i + 1]  # skip first subnet
-                },
-                self.env,
-                parent_net=self
-            )
-            host = self.env.hosts[(('host', host_name),)]
-            self.subnets[host_name].add_host(host)
-
-        return self.subnets
 

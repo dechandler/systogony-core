@@ -11,8 +11,21 @@ class Constructor:
 
         self.spec = spec
 
-        self.regularize()
-        self.populate()
+
+    def regularize_vars(self, new_spec, old_spec):
+        """
+        # Filter and cordon extra vars
+        # Vars explicitly declared under 'vars' win over implicit extra vars
+        """
+        new_spec['vars'].update({
+            k: v for k, v in old_spec.items() if k not in new_spec
+        })
+        if 'vars' in new_spec['vars']:
+            new_spec['vars'].update(new_spec['vars']['vars'])
+            del new_spec['vars']['vars']
+        new_spec['vars'] = {
+            k: v for k, v in new_spec['vars'].items() if k not in new_spec
+        }
 
 
     def regularize(self):
@@ -24,20 +37,18 @@ class Constructor:
         """
 
         """
+        resource_name = '.'.join([self.resource_type, name])
+
         regularized = {
             'name': name,
-            'long_name': '.'.join([self.resource_type, name]),
+            'long_name': resource_name,
+            'full_name': spec.get('full_name', name),
             'access': spec.get('access') or {},
             'allows': spec.get('allows') or {},
             'vars': {}
         }
 
-        # Filter and cordon extra vars
-        # Vars explicitly declared under 'vars' win over implicit extra vars
-        regularized['vars'].update({
-            k: v for k, v in spec.items() if k not in regularized
-        })
-        regularized['vars'].update(spec.get('vars', {}))
+        self.regularize_vars(regularized, spec)
 
         return regularized
 

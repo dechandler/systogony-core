@@ -14,14 +14,13 @@ class Resource:
     def __init__(self, env, spec=None):
 
         self.env = env
-        self.log = env.config.log
         self.spec = spec or {}
 
         if 'name' in self.spec:
             self.name = spec['name']
 
-        self.log.info(f"New {self.__class__}: {self.name}")
-        self.log.debug(f"    Spec: {json.dumps(spec)}")
+        log.info(f"New {self.__class__}: {self.name}")
+        log.debug(f"    Spec: {json.dumps(spec)}")
 
         # Shortcut to associated resources by type
         # self.hosts = {self.host.fqn: self.host}
@@ -134,10 +133,10 @@ class Resource:
 
 
         """
-        # Called from SystogonyEnvironment.__init__()
+        # Called from Environment.__init__()
 
         for acl_spec_type in ['allows', 'access']:
-            if self.spec.get(acl_spec_type):
+            if acl_spec_type in self.spec:
                 self._gen_acls_by_spec_type(acl_spec_type)
 
     def _gen_acls_by_spec_type(self, acl_spec_type):
@@ -158,7 +157,7 @@ class Resource:
             except BlueprintLoaderError:
                 # Leaving this as ok for now, but should let the error
                 #   surface once Listener resource is implemented
-                self.log.error(f"Lookup failure on {shorthand} in {self.name}")
+                log.error(f"Lookup failure on {shorthand} in {self.name}")
                 continue
 
             for match in matches:
@@ -197,7 +196,14 @@ class Resource:
             ]),
             'ports': ports
         })
-        self.env.gen_acl(self, acl_spec, sources, destinations)
+        self.env.gen_acl(acl_spec, self, sources, destinations)
+
+        self.env.gen_acl(
+            self.env, self,
+            name, description,
+            sources, destinations,
+            ports
+        )
 
 
     def short_fqns_strs(self, targets):

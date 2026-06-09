@@ -19,6 +19,8 @@ class HostsConstructor(Constructor):
 
         super().__init__(env, spec)
 
+        self.regularize()
+        self.populate()
 
 
     def regularize_one(self, host_name, host_spec):
@@ -45,7 +47,9 @@ class HostsConstructor(Constructor):
             spec['groups'].append(host_spec['device'])
 
         # Filter and cordon extra vars
-        spec['vars'].update({k: v for k, v in host_spec.items() if k not in spec})
+        self.regularize_vars(spec, host_spec)
+
+        #spec['vars'].update({k: v for k, v in host_spec.items() if k not in spec})
 
         return spec
 

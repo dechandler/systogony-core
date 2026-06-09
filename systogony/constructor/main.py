@@ -12,6 +12,7 @@ from .blueprint import Blueprint
 
 from .constructor import Constructor
 from .hosts import HostsConstructor
+from .networks import NetworksConstructor
 
 from ..environment import (
     Environment, Host, Network, Interface, Service, ServiceInstance, Listener
@@ -29,30 +30,17 @@ class EnvironmentConstructor(Constructor):
         env = Environment(config)
         self.blueprint = Blueprint(env)
 
-        self.specs = {
-            'hosts': {},
-            'networks': {},
-            'interfaces': {},
-            'services': {},
-            'service_instances': {},
-            'listeners': {}
-        }
-
         super().__init__(env, self.blueprint.blueprint)
 
-
-
-    def regularize(self):
-        """
-
-        """ 
+        self.populate()
 
 
     def populate(self):
 
         HostsConstructor(self.env, self.spec['hosts'])
+        NetworksConstructor(self.env, self.spec['networks'])
 
-        self.populate_env_networks()
+        #self.populate_env_networks()
         self.populate_env_interfaces()
         self.populate_env_services()
         self.populate_env_service_instances()
