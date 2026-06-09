@@ -201,20 +201,3 @@ class Host(Resource):
             ifaces_data.append((iface_spec, networks[0].network))
 
         return ifaces_data
-
-
-    def _get_extra_serial_data(self):
-
-        return {
-            'interfaces': {
-                str(iface.fqn): iface.serialized
-                for iface in self.interfaces.values()
-            }, #self._fqn_str_list(self.interfaces),
-            'service_instances': [
-                str(fqn)
-                for fqn in self.service_instances
-                #for inst in inst_list
-            ]
-        }
-
-

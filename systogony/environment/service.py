@@ -117,20 +117,6 @@ class Service(Resource):
             }
 
 
-    def _get_extra_serial_data(self):
-
-        return {
-            'service_instances': [
-                str(fqn)
-                for fqn in self.service_instances
-                #for inst in inst_list
-            ]
-
-
-            #self._fqn_str_list(self.service_instances),
-            #'allows': self.allows
-        }
-
 
     @property
     def var_inheritance(self):

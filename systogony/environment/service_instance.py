@@ -217,15 +217,6 @@ class ServiceInstance(Resource):
             return ports
 
 
-    def _get_extra_serial_data(self):
-
-        return {
-            'service': str(self.service.fqn),
-            'host': str(self.host.fqn),
-            'interfaces': str(self.interfaces),
-            'ports': self.ports
-        }
-
 
     def _get_spec_interfaces(self, ifaces_spec):
         interfaces = {}

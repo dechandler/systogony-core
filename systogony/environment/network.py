@@ -67,7 +67,7 @@ class Network(Resource):
 
         self.ports = {'any': "*"}
 
-        log.debug(f"Network data: {json.dumps(self.serialized, indent=4)}")
+        #log.debug(f"Network data: {json.dumps(self.introspect, indent=4)}")
 
     def prep_associations(self):
         """
@@ -217,15 +217,3 @@ class Network(Resource):
         if not net.parent_net:
             return [net] 
         return [*self.get_net_lineage(net.parent_net), net]
-
-    def _get_extra_serial_data(self):
-
-        return {
-            'network': str(self.network.fqn),
-            'cidr': self.cidr,
-            'subnets': {
-                str(subnet.fqn): subnet.serialized
-                for subnet in self.subnets.values()
-            }
-        }
-

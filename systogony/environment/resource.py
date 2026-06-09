@@ -52,23 +52,6 @@ class Resource:
         self.env.register(self)
 
 
-    @property
-    def serialized(self):
-
-        attrs = {
-            'name': self.name,
-            'fqn': str(self.fqn),
-            'resource_type': self.resource_type
-        }
-
-        if self.network:
-            attrs['network'] = str(self.network.fqn)
-        #attrs['parent'] = str(self.parent.fqn) if self.parent else None
-
-        attrs.update(self._get_extra_serial_data())
-
-        return attrs
-
     def __gt__(self, other):
         return self.name > other.name
     def __lt__(self, other):
@@ -79,23 +62,6 @@ class Resource:
         return self.name <= other.name
 
 
-    def _get_extra_serial_data(self):
-        return {}
-
-    # def _fqn_str_list(self, resources_dict):
-
-    #     return [ str(resource.fqn) for resource in resources_dict.values() ]
-
-
-    # def _fqns_strs(self, targets):
-
-    #     items = []
-    #     for target in targets:
-    #         target_items = []
-    #         for pair in target:
-    #             target_items.extend(pair)
-    #         items.append('.'.join(target_items))
-    #     return items
 
     @property
     def short_fqn_str(self):

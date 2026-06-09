@@ -51,7 +51,7 @@ class Interface(Resource):
 
         #self.default_iface = self.spec.get('default_iface', False)
 
-        log.debug(f"    Interface data: {json.dumps(self.serialized, indent=4)}")
+        #log.debug(f"    Interface data: {json.dumps(self.introspect, indent=4)}")
 
     def prep_associations(self):
 
@@ -232,11 +232,3 @@ class Interface(Resource):
             'firewall_rules': fw_rules
         })
         return extra_vars
-
-    def _get_extra_serial_data(self):
-
-        data = {}
-        if 'ip' in self.spec:
-            data['ip'] = f"{self.spec['ip']}"
-
-        return data
